@@ -1,6 +1,6 @@
 # bi_unia_2026
 
-Archivos para el curso de BI de la UNIA 2025.
+Archivos para el curso de BI de la UNIA 2026.
 
 ## Carpetas
 + **GIT** - Apuntes básicos sobre Git y GitHub
