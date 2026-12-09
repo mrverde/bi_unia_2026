@@ -1,0 +1,348 @@
+Artículo: Repaso de Prompt Engineering con Claude AI
+
+Antes de cualquier técnica, interioriza esta idea, porque lo cambia todo: alrededor del 80% de la calidad de una respuesta depende de cómo escribes el prompt, no del modelo que uses.
+
+Esto tiene una consecuencia muy práctica. Un buen prompt con un modelo más modesto (pongamos Claude Sonnet) supera con frecuencia a un prompt vago lanzado contra el modelo más capaz disponible. La inteligencia del modelo no compensa la falta de instrucciones claras. La capacidad ya está ahí; tu trabajo es saber pedírsela.
+
+Y sí, escribir un buen prompt cuesta más tiempo al principio. Pero como el resultado sale bien a la primera, te ahorras las tres o cuatro iteraciones de "no es esto, vuelve a intentarlo". Al final ganas tiempo. Lo verás en cuanto empieces a aplicarlo.
+
+Comparemos los dos extremos con un caso real.
+
+Prompt amateur:
+
+    "Hazme un email de presentación a un cliente nuevo."
+
+Lo que devuelve: un email genérico de 200 palabras, con "Estimado/a", tres párrafos predecibles y un "Quedo a su disposición" final. Te toca reescribir el 70%. Y, casi peor: cualquiera que lo lea nota que lo ha escrito una IA.
+
+Prompt profesional:
+
+    Vas a escribir un email de primera presentación a un cliente potencial.
+     
+    <contexto>
+    Somos una agencia de diseño de 12 personas, especializada en branding
+    para empresas tech de 50-200 empleados. El cliente es María López, CMO
+    de InnovaTech, una startup B2B SaaS de 80 personas en Madrid. Acaban de
+    cerrar una serie B (lo vi en TechCrunch hace 3 días). Ya hablamos en
+    LinkedIn hace 2 semanas pero no respondió a mi última nota.
+    </contexto>
+     
+    <objetivo>
+    Conseguir una llamada de 20 minutos.
+    </objetivo>
+     
+    <formato>
+    Máximo 120 palabras. 2 párrafos. Tono profesional pero cálido.
+    </formato>
+     
+    <evitar>
+    CTA agresivo tipo "agendemos ya". Prefiero algo más sutil ("si te encaja,
+    te paso un par de huecos esta semana"). Nada de "Estimada". Nada de
+    mencionar nuestra cartera de servicios.
+    </evitar>
+
+
+Este segundo prompt devuelve un email que puedes enviar tras cambiar dos palabras, que suena natural y que no delata que lo ha escrito una IA. El resto del artículo desentraña exactamente por qué funciona.
+
+    Nota práctica: dentro del recuadro de Claude, para hacer un salto de línea sin enviar el mensaje, pulsa Shift + Enter. Así puedes estructurar prompts largos cómodamente.
+
+
+Cómo "lee" Claude tu prompt
+
+El modelo mental más útil es este: Claude procesa tu prompt como una persona muy inteligente que acaba de entrar en la sala.
+
+No conoce a tu cliente. No sabe tu tono. No ha visto el historial de la conversación previa con esa persona. No sabe cómo redactas tú un correo. No tiene contexto de nada. Y aquí está la clave: todo lo que no le digas, lo va a rellenar por su cuenta, con buena fe, pero inventando igualmente.
+
+De ahí la pregunta que debes hacerte cada vez que escribas un prompt:
+
+    "¿Qué necesitaría saber un empleado nuevo (brillante, pero recién llegado) para hacer esta tarea bien sin tener que preguntarme?"
+
+Esa respuesta es, exactamente, la información que va dentro del prompt. Es un truco mental sencillo y te va a desatascar muchas veces cuando no sepas qué contexto incluir.
+
+
+Los 6 componentes de un buen prompt
+
+Olvida los acrónimos rebuscados. Un prompt sólido suele apoyarse en seis componentes. No siempre hacen falta los seis, depende de la tarea, pero conviene tenerlos en el radar.
+
+1. Rol o perspectiva. "Eres...", "Vas a actuar como...". Calibra de golpe el tono y el nivel técnico.
+
+    Flojo: "Explícame qué es Docker." Bueno: "Eres un mentor técnico que le explica Docker a una product manager: sabe de software, pero nunca ha tocado infraestructura. Usa analogías del mundo real, nada de jerga."
+
+2. Instrucción concreta. Un verbo claro: escribir, analizar, comparar, clasificar, resumir, traducir, reescribir. Huye de los verbos pantano: "ayúdame con", "échale un vistazo", "mira esto".
+
+    Flojo: "Échale un ojo a este texto." Bueno: "Identifica las 3 frases más débiles del texto y reescríbelas conservando el sentido pero ganando impacto."
+
+3. Contexto. Aquí vive el 80% de la calidad. Quién eres, para quién es, qué pasó antes, qué quieres conseguir, qué restricciones reales existen.
+
+4. Ejemplos (cuando aplica). Si necesitas un formato o un estilo concreto, no lo describas: muéstralo con 1-3 ejemplos. Es el few-shot prompting del que hablamos más abajo.
+
+5. Formato de salida. Longitud, estructura (prosa, tabla, bullets, JSON, markdown), idioma, tono.
+
+6. Restricciones explícitas. Qué evitar. Útiles para vetos concretos, pero, ojo, no las uses para definir el estilo (lo vemos en breve).
+
+
+La técnica estrella con Claude: estructurar el prompt (XML y markdown)
+
+Esto es algo que la mayoría de la gente no aprovecha y marca una diferencia enorme: darle estructura visible a tu prompt para que Claude distinga sin ambigüedad qué es instrucción, qué es contenido a procesar y qué es restricción de formato. Tienes dos herramientas para ello, y se pueden combinar.
+Opción 1: etiquetas XML
+
+Esta es la más específica de Claude. Anthropic recomienda envolver las partes de tu prompt en etiquetas tipo XML: <contexto>, <ejemplos>, <instrucciones>, <email_original>, las que tengan sentido. No tienen que ser etiquetas "oficiales"; las inventas tú.
+
+La sintaxis es trivial: una etiqueta de apertura <contexto>, el contenido, y una de cierre idéntica pero con barra </contexto>. Eso es todo.
+
+¿Por qué funciona tan bien? Porque Claude está entrenado para distinguir secciones marcadas con XML. Cuando tu prompt mezcla varias cosas, las etiquetas le dicen exactamente dónde empieza y termina cada bloque.
+
+Sin estructura (todo mezclado en un párrafo):
+
+    "Necesito que reescribas este email para hacerlo más conciso. El email es: 'Hola Juan, te escribo para comentarte que después de revisar la propuesta que nos enviaste la semana pasada hemos visto que hay algunos puntos que querríamos discutir contigo en una llamada...'. El tono tiene que ser profesional pero cercano y máximo 60 palabras."
+
+Claude se las arregla, pero tiene que separar mentalmente qué es instrucción, qué es contenido y qué es formato.
+
+Con XML:
+
+    Reescribe el siguiente email para hacerlo más conciso.
+     
+    <email_original>
+    Hola Juan, te escribo para comentarte que después de revisar la propuesta
+    que nos enviaste la semana pasada hemos visto que hay algunos puntos que
+    querríamos discutir contigo en una llamada...
+    </email_original>
+     
+    <restricciones>
+    - Tono profesional pero cercano
+    - Máximo 60 palabras
+    - Mantén el saludo por nombre
+    </restricciones>
+
+
+Opción 2: markdown
+
+El markdown (encabezados con #, listas con -, negritas con **...**, separadores con ---) es la otra forma de estructurar un prompt, y Claude también lo entiende perfectamente. Es algo más ligero visualmente que el XML y resulta muy cómodo cuando tu prompt es sobre todo instrucciones jerarquizadas más que bloques de contenido que delimitar.
+
+El mismo prompt en markdown:
+
+    # Tarea
+    Reescribe el email para hacerlo más conciso.
+     
+    ## Email original
+    Hola Juan, te escribo para comentarte que después de revisar la propuesta
+    que nos enviaste la semana pasada hemos visto que hay algunos puntos que
+    querríamos discutir contigo en una llamada...
+     
+    ## Restricciones
+    - Tono profesional pero cercano
+    - Máximo 60 palabras
+    - Mantén el saludo por nombre
+
+
+¿Cuál usar?
+
+Las dos son válidas y, de hecho, puedes combinarlas: encabezados markdown para organizar las grandes secciones del prompt y etiquetas XML para delimitar con precisión los trozos de contenido que pegas (un email, un informe, varios ejemplos). Como guía rápida:
+
+    XML: ideal cuando hay que delimitar contenido literal (textos largos, código, varios ejemplos few-shot). La apertura y el cierre marcan sin lugar a dudas dónde empieza y acaba cada bloque. Es la opción más robusta en prompts largos.
+
+    Markdown: ideal para organizar instrucciones en secciones y subsecciones legibles. Más ligero de escribir y de leer.
+
+Gane la que gane, la conclusión es la misma: estructurar el prompt es probablemente el hábito de mayor impacto que puedes adoptar con Claude. El resultado es notablemente mejor que con un párrafo único, sobre todo en tareas largas o con varios bloques de contenido.
+
+
+El orden importa: contexto antes que instrucción
+
+Otro detalle: Claude rinde mejor cuando el contexto va antes y la instrucción final va después. Como regla general, los modelos de lenguaje dan más peso a lo que aparece más abajo, más cerca de donde tienen que empezar a responder.
+
+Si pones la instrucción arriba del todo, Claude la lee, luego se "aleja" recorriendo tres páginas de contexto y, para cuando termina, la petición concreta le queda lejos.
+
+Orden subóptimo:
+
+    "Resume este informe en 5 bullets. [informe de 3 páginas]"
+
+Orden óptimo:
+
+    <informe>
+    [informe de 3 páginas]
+    </informe>
+     
+    Resume el informe anterior en 5 bullets, priorizando hallazgos
+    cuantitativos sobre cualitativos.
+
+
+En prompts cortos la diferencia es mínima. En prompts con mucho contexto, es enorme.
+
+
+Positivo gana a negativo
+
+Claude (y casi todos los modelos) responde mejor a instrucciones de qué hacer que a instrucciones de qué no hacer. Si solo le dices "no seas formal", le toca adivinar la alternativa. Si le dices a dónde apuntar, no hay nada que adivinar.
+
+Negativo (más débil):
+
+    "No uses lenguaje corporativo. No seas genérico. No uses palabras grandilocuentes."
+
+Positivo (más fuerte):
+
+    "Usa frases cortas, de máximo 15 palabras. Vocabulario cotidiano. Si dudas entre una palabra técnica y una sencilla, elige la sencilla. Habla en primera persona y dirígete al lector de tú."
+
+Las restricciones negativas siguen siendo útiles para vetos puntuales ("no menciones precios", "no incluyas emojis", "no uses la palabra sinergia"). Lo que no debes hacer es construir el estilo a base de negaciones.
+
+
+Few-shot: enseñar con ejemplos
+
+Para tareas de clasificación, formato específico o tono concreto, darle ejemplos vale más que explicarle la regla. Esta técnica se llama few-shot prompting: le muestras pares de entrada y salida con el formato exacto que esperas.
+
+Caso real: clasificar emails de soporte en tres categorías (urgente / normal / spam), con una etiqueta y una justificación de una línea.
+
+Sin ejemplos, el formato baila: a veces te da párrafos, a veces falla la categoría. Con few-shot, se estabiliza:
+
+    Clasifica emails de soporte en una de tres categorías. Aquí tienes
+    ejemplos del formato exacto que espero:
+     
+    <ejemplo>
+    Email: "Llevo desde ayer sin poder acceder a mi cuenta, tengo una demo
+    con un cliente en 2 horas."
+    Categoría: urgente
+    Justificación: Bloqueo total + plazo inminente con impacto comercial.
+    </ejemplo>
+     
+    <ejemplo>
+    Email: "¿Tenéis pensado añadir integración con Notion en algún momento?"
+    Categoría: normal
+    Justificación: Consulta de roadmap, sin urgencia ni bloqueo.
+    </ejemplo>
+     
+    <ejemplo>
+    Email: "FELICIDADES has ganado un iPhone, haz click aquí..."
+    Categoría: spam
+    Justificación: Phishing clásico, dominio no corporativo.
+    </ejemplo>
+     
+    Ahora clasifica este:
+    <email>
+    [email a clasificar]
+    </email>
+
+
+Fíjate en dos cosas. Primera: las etiquetas XML vuelven a separar cada ejemplo y el email final a clasificar. Segunda: con los ejemplos no solo le enseñas el formato de salida, también le enseñas tu criterio de clasificación. Claude infiere ambas cosas.
+
+Se llama few-shot ("pocos disparos") porque funciona bien con entre 3 y 5 ejemplos. No necesitas 50. Más de 5 raramente añade valor.
+
+
+Chain of Thought y Extended Thinking: no son lo mismo
+
+Aquí hay confusión generalizada. Conviene separarlos.
+
+Chain of Thought (CoT) es una técnica de prompting: le pides explícitamente a Claude que razone paso a paso antes de dar la respuesta. Funciona en cualquier modelo y cualquier interfaz. Brilla en problemas lógicos, matemáticos o decisiones con varias variables.
+
+    "Antes de darme la respuesta final, razona paso a paso: primero identifica los datos relevantes, luego las restricciones, luego las opciones posibles, luego evalúa cada una. Solo al final, da tu recomendación."
+
+Extended Thinking es una funcionalidad del modelo (disponible en Claude 4 y posteriores). El modelo razona internamente antes de responder, sin que tú se lo pidas, y lo activas con un toggle en la interfaz para preguntas complejas. Lo verás como un bloque de "thinking" antes de la respuesta.
+
+Las dos son compatibles. Para una tarea analítica exigente, CoT explícito + Extended Thinking activado suele dar el mejor resultado.
+
+
+El doble loop: calibrar antes de pedir
+
+Para tareas importantes, no le pidas a Claude que ejecute la tarea de golpe. Hazlo en dos pasos. Es la técnica que más sube la calidad con menos esfuerzo.
+
+Paso 1 — Calibración. Antes de pedir la tarea, pide preguntas:
+
+    "Antes de ejecutar la tarea, hazme 3-5 preguntas que te ayudarían a hacerla mucho mejor. No me preguntes obviedades; pregúntame cosas que de verdad cambiarían el resultado."
+
+Imagina que quieres redactar la página "Sobre nosotros" de tu web. Claude podría preguntarte cosas como: ¿qué malentendido sobre tu sector quieres aclarar de entrada?, ¿la empresa tiene un fundador visible (página en primera persona) o es más institucional?, ¿hay una historia de origen concreta o prefieres ir directo al "qué hacemos hoy"?, ¿qué acción quieres que tome el visitante al terminar de leer?
+
+Paso 2 — Ejecución. Respondes a esas preguntas y entonces sí:
+
+    "Perfecto. Ahora ejecuta la tarea con todo lo que sabes."
+
+Lo que sale es radicalmente mejor. ¿Por qué? Porque al responder a esas preguntas le has dado contexto que tú mismo no sabías que era relevante hasta que él te lo preguntó.
+
+
+Prefilling: empieza tú la respuesta
+
+Técnica infravalorada. Puedes empezar la respuesta de Claude por él y dejar que la continúe desde ahí. Sirve para forzar formato y para evitar preámbulos.
+
+Sin prefilling, al pedir un JSON, Claude suele envolverlo: "Claro, aquí tienes el JSON: json {...}".
+
+Con prefilling le marcas el arranque exacto:
+
+    "Dame el JSON con los datos del cliente. Empieza tu respuesta directamente con { y termina con }. No incluyas texto antes ni después, ni bloques de código."
+
+Resultado: un JSON limpio, parseable, sin "claro, aquí tienes".
+
+Otra aplicación potente es forzar el tono. Si quieres un email con tu estilo, escribe tú las primeras frases ("Estimado Juan, después de darle una vuelta...") y deja que continúe. Al ver tu cadencia, sigue tu línea. El mismo truco vale para el formato: empiezas a construir la estructura, pones puntos suspensivos y Claude la completa igual.
+
+
+Iterar bien: dile qué cambiar y cómo
+
+Cuando la primera respuesta no es la que querías, no regeneres a ciegas. Itera con instrucciones concretas.
+
+Iteración floja:
+
+    "No me convence, hazlo otra vez."
+
+Iteración útil:
+
+    "Me gusta el primer párrafo. El segundo es demasiado corporativo: reescríbelo manteniendo el contenido pero con frases más cortas y eliminando las palabras 'sinergia', 'paradigma' y 'ecosistema'. El cierre cámbialo por una pregunta abierta al lector."
+
+Y un truco para no iterar cinco veces: pide varias versiones de golpe.
+
+    "Dame 3 versiones del asunto del email: A) funcional y neutra, B) de curiosidad/intriga, C) directa con el beneficio explícito. Una línea cada una, máximo 8 palabras."
+
+
+Output estructurado: pide el formato que necesitas
+
+Claude es excelente devolviendo formato estructurado si se lo pides explícitamente. Especificar la forma de la salida, qué columnas, qué campos, qué niveles, hace los resultados más predecibles. Algunos patrones útiles:
+
+Tabla comparativa:
+
+    "Compáralos en una tabla markdown con columnas: Criterio, Opción A, Opción B, Recomendación."
+
+JSON para procesarlo después:
+
+    "Devuelve solo el JSON, sin explicación previa, con esta estructura: {name, role, priority: 'high'|'medium'|'low', next_action}."
+
+Esquema jerárquico:
+
+    "Devuélvelo como outline jerárquico (1, 1.1, 1.1.1), con un máximo de 3 niveles."
+
+Lista priorizada con peso:
+
+    "Lista los 5 puntos en orden de impacto, asignando a cada uno un peso del 1 al 10 y justificando el peso en una línea."
+
+
+Chuleta final: anatomía de un buen prompt
+
+Antes de enviar un prompt importante, repásalo con esta lista:
+
+    ¿Hay contexto suficiente? Pásale el test del empleado nuevo: ¿podría hacerlo bien sin preguntarte nada?
+
+    ¿Está estructurado con etiquetas XML o Markdown? <contexto>, <objetivo>, <formato>, <evitar>...
+
+    ¿El contexto va antes y la instrucción al final?
+
+    ¿La instrucción usa un verbo claro? Nada de "ayúdame con" o "échale un ojo".
+
+    ¿Las restricciones están en positivo? Di qué hacer, no solo qué evitar.
+
+    ¿Necesita ejemplos? Si el formato o el tono importan, mete 3-5 ejemplos few-shot.
+
+    ¿Has definido el formato de salida? Longitud, estructura, idioma, tono.
+
+    ¿Es una tarea compleja? Aplica el doble loop: que te pregunte antes de ejecutar.
+
+Plantilla mínima para copiar y adaptar:
+
+    [Rol o perspectiva]
+     
+    <contexto>
+    [Quién eres, para quién es, qué pasó antes, qué quieres conseguir]
+    </contexto>
+     
+    <instruccion>
+    [Verbo claro + qué tiene que hacer exactamente]
+    </instruccion>
+     
+    <formato>
+    [Longitud, estructura, tono, idioma]
+    </formato>
+     
+    <evitar>
+    [Vetos puntuales y concretos]
+    </evitar>
