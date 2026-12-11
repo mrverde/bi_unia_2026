@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ofertas de empleo · Arbeitnow</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac;
+    --on-s4: #0b0b0b; --wash: rgba(37,125,224,0.10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b;
+      --on-s4: #ffffff; --wash: rgba(51,140,237,0.16);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b;
+    --on-s4: #ffffff; --wash: rgba(51,140,237,0.16);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 24px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  .sub { color: var(--ink-2); font-size: 13px; }
+  button, select, input { font: inherit; color: var(--ink); background: var(--surface);
+         border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button:hover { background: var(--wash); }
+  button:focus-visible, select:focus-visible, input:focus-visible, .seg-part:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+
+  /* Filtros: una sola fila sobre todo lo que filtran */
+  .filters { position: sticky; top: 0; z-index: 1000; background: var(--page); padding: 10px 0 12px;
+             display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .filters label { display: flex; flex-direction: column; font-size: 11px; color: var(--ink-2); gap: 2px; }
+  .filters select { min-width: 130px; max-width: 190px; }
+  .filters input[type=search] { width: 200px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; flex-basis: 100%; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--wash); border: 1px solid var(--border);
+          border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 12px; }
+  .chip button { border: 0; background: transparent; padding: 0 6px; font-size: 14px; line-height: 1; }
+  .chip b { font-weight: 600; }
+
+  /* KPIs */
+  .kpis { display: grid; grid-template-columns: 1.4fr repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 0; }
+  .kpi .label { color: var(--ink-2); font-size: 12px; }
+  .kpi .value { font-size: 28px; font-weight: 600; margin-top: 4px; }
+  .kpi .note { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+  .kpi.hero .value { font-size: 52px; line-height: 1.05; }
+
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; margin-bottom: 12px; }
+  .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; }
+  .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
+  .card h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .card .hint { color: var(--ink-2); font-size: 12px; margin: 2px 0 10px; }
+  .chart { width: 100%; }
+  #map { height: 520px; border-radius: 8px; }
+  .leaflet-container { background: var(--page); font: inherit; }
+  .leaflet-tooltip { background: var(--surface); color: var(--ink); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+
+  /* Barra segmentada (parte de un todo) */
+  .seg { display: flex; gap: 2px; height: 28px; margin: 6px 0 10px; }
+  .seg-part { border-radius: 4px; min-width: 2px; display: flex; align-items: center; padding: 0 8px; color: #fff;
+              font-size: 12px; font-weight: 600; white-space: nowrap; overflow: visible; cursor: pointer; border: 0; }
+  .seg-part.dim { opacity: .35; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .legend b { color: var(--ink); font-weight: 600; }
+
+  /* Tabla */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { color: var(--ink-2); font-weight: 600; font-size: 12px; white-space: nowrap; }
+  td.num, th.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td a { color: var(--s1); }
+  .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; color: var(--ink-2); font-size: 12px; }
+  .table-scroll { overflow-x: auto; }
+  .empty { color: var(--ink-2); padding: 24px 0; text-align: center; }
+
+  @media (max-width: 1100px) {
+    .kpis { grid-template-columns: repeat(3, 1fr); }
+    .kpi.hero { grid-column: span 3; }
+    .grid > * { grid-column: span 12 !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Ofertas de empleo · Arbeitnow</h1>
+      <div class="sub" id="subtitle"></div>
+    </div>
+    <button id="themeBtn" type="button" title="Cambiar entre modo claro y oscuro">Modo oscuro</button>
+  </header>
+
+  <div class="filters" role="region" aria-label="Filtros">
+    <label>País<select id="fCountry"></select></label>
+    <label>Modalidad<select id="fWm"></select></label>
+    <label>Contrato<select id="fContract"></select></label>
+    <label>Experiencia<select id="fSeniority"></select></label>
+    <label>Idioma de la oferta<select id="fLang"></select></label>
+    <label>Empresa<input id="fCompany" list="companyList" placeholder="Escribe una empresa…"><datalist id="companyList"></datalist></label>
+    <label>Buscar en el título<input id="fQ" type="search" placeholder="p. ej. data, SAP, Werkstudent"></label>
+    <button id="clearBtn" type="button" style="align-self:flex-end">Limpiar filtros</button>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <section class="kpis" aria-label="Indicadores clave">
+    <div class="card kpi hero"><div class="label">Ofertas</div><div class="value" id="kTotal">–</div><div class="note" id="kTotalNote"></div></div>
+    <div class="card kpi"><div class="label">Remote</div><div class="value" id="kRemote">–</div><div class="note" id="kRemoteN"></div></div>
+    <div class="card kpi"><div class="label">Hybrid</div><div class="value" id="kHybrid">–</div><div class="note" id="kHybridN"></div></div>
+    <div class="card kpi"><div class="label">Países</div><div class="value" id="kCountries">–</div><div class="note" id="kTopCountry"></div></div>
+    <div class="card kpi"><div class="label">Ciudades</div><div class="value" id="kCities">–</div><div class="note" id="kTopCity"></div></div>
+    <div class="card kpi"><div class="label">Empresas</div><div class="value" id="kCompanies">–</div><div class="note" id="kTop10"></div></div>
+    <div class="card kpi"><div class="label">Ofertas en inglés</div><div class="value" id="kEnglish">–</div><div class="note" id="kEnglishN"></div></div>
+  </section>
+
+  <section class="grid">
+    <div class="card span-8">
+      <h2>¿Dónde están las ofertas?</h2>
+      <div class="hint" id="mapHint">Un círculo por ciudad; el tamaño indica el número de ofertas. Haz clic en una ciudad para filtrar.</div>
+      <div id="map" role="img" aria-label="Mapa de ofertas por ciudad"></div>
+    </div>
+    <div class="card span-4">
+      <h2>Ofertas por país</h2>
+      <div class="hint">Haz clic en una barra para filtrar.</div>
+      <div class="chart" id="cCountry"></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card span-6">
+      <h2>Modalidad de trabajo</h2>
+      <div class="hint">Las ofertas que no indican modalidad se cuentan como On-site.</div>
+      <div class="seg" id="segWm" role="group" aria-label="Reparto por modalidad"></div>
+      <div class="legend" id="legWm"></div>
+    </div>
+    <div class="card span-6">
+      <h2>Idioma de la oferta</h2>
+      <div class="hint">Idioma en el que está escrita la descripción (estimado).</div>
+      <div class="seg" id="segLang" role="group" aria-label="Reparto por idioma"></div>
+      <div class="legend" id="legLang"></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card span-6">
+      <h2>Tipo de contrato</h2>
+      <div class="hint" id="hContract">Una oferta puede tener más de un tipo.</div>
+      <div class="chart" id="cContract"></div>
+    </div>
+    <div class="card span-6">
+      <h2>Nivel de experiencia</h2>
+      <div class="hint" id="hSeniority">Ordenado de menor a mayor nivel.</div>
+      <div class="chart" id="cSeniority"></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card span-6">
+      <h2>Empresas con más ofertas</h2>
+      <div class="hint">Top 15. Haz clic para filtrar por empresa.</div>
+      <div class="chart" id="cCompany"></div>
+    </div>
+    <div class="card span-6">
+      <h2>Áreas más demandadas</h2>
+      <div class="hint">Top 20 tags. Haz clic para filtrar por área.</div>
+      <div class="chart" id="cTag"></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card span-12">
+      <h2>Ofertas publicadas por día</h2>
+      <div class="hint">Fecha de publicación en Arbeitnow. Haz clic en un día para filtrar.</div>
+      <div class="chart" id="cDay" style="height:240px"></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card span-12">
+      <h2>Detalle de ofertas</h2>
+      <div class="hint" id="tableHint"></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr>
+            <th class="num">Fecha</th><th>Oferta</th><th>Empresa</th><th>Ciudad</th><th>País</th>
+            <th>Modalidad</th><th>Contrato</th><th>Jornada</th><th>Experiencia</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="pager"><span id="pageInfo"></span>
+        <span><button id="prevBtn" type="button">← Anterior</button> <button id="nextBtn" type="button">Siguiente →</button></span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const D = /*__DATA__*/null;
+const NS = -1;                                  // "Not specified"
+const LANG_LABEL = { en: "English", de: "German", fr: "French", nl: "Dutch", xx: "Unknown" };
+const dims = D.dims;
+const nf = new Intl.NumberFormat("es-ES");
+const fmt = n => nf.format(n);
+const pct = (a, b) => b ? (100 * a / b).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " %" : "–";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const dayLabel = d => { const [y, m, dd] = d.split("-"); return `${dd}/${m}`; };
+
+const JOBS = D.jobs.map((r, i) => ({
+  id: i, t: r[0], tl: r[0].toLowerCase(), co: r[1], pl: r[2], cn: r[3], wm: r[4],
+  ct: r[5], sc: r[6], se: r[7], tg: r[8], lg: r[9], dy: r[10], u: r[11],
+}));
+
+// ------------------------------------------------------------------ filtros
+const F = { country: null, place: null, wm: null, contract: null, seniority: null,
+            lang: null, company: null, tag: null, day: null, q: "" };
+
+function pass(j, skip) {
+  if (skip !== "country" && F.country !== null && j.cn !== F.country) return false;
+  if (skip !== "place" && F.place !== null && j.pl !== F.place) return false;
+  if (skip !== "wm" && F.wm !== null && j.wm !== F.wm) return false;
+  if (skip !== "contract" && F.contract !== null && !(F.contract === NS ? !j.ct.length : j.ct.includes(F.contract))) return false;
+  if (skip !== "seniority" && F.seniority !== null && !(F.seniority === NS ? !j.se.length : j.se.includes(F.seniority))) return false;
+  if (skip !== "lang" && F.lang !== null && j.lg !== F.lang) return false;
+  if (skip !== "company" && F.company !== null && j.co !== F.company) return false;
+  if (skip !== "tag" && F.tag !== null && !j.tg.includes(F.tag)) return false;
+  if (skip !== "day" && F.day !== null && j.dy !== F.day) return false;
+  if (F.q && !j.tl.includes(F.q)) return false;
+  return true;
+}
+const rowsFor = skip => JOBS.filter(j => pass(j, skip));
+function toggle(key, value) { F[key] = F[key] === value ? null : value; page = 0; render(); }
+
+function countSingle(rows, get) { const m = new Map(); for (const j of rows) { const k = get(j); m.set(k, (m.get(k) || 0) + 1); } return m; }
+function countMulti(rows, get) {
+  const m = new Map();
+  for (const j of rows) { const vs = get(j); if (!vs.length) m.set(NS, (m.get(NS) || 0) + 1); for (const v of vs) m.set(v, (m.get(v) || 0) + 1); }
+  return m;
+}
+
+// ------------------------------------------------------------------ selects
+function fillSelect(id, options) {
+  const el = document.getElementById(id);
+  el.innerHTML = `<option value="">Todos</option>` + options.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+}
+fillSelect("fCountry", [...dims.country.map((c, i) => [i, c]), [NS, "Not specified"]]);
+fillSelect("fWm", dims.workMode.map((w, i) => [i, w]));
+fillSelect("fContract", [...dims.contract.map((c, i) => [i, c]), [NS, "Not specified"]]);
+fillSelect("fSeniority", [...dims.seniority.map((c, i) => [i, c]), [NS, "Not specified"]]);
+fillSelect("fLang", dims.lang.map((l, i) => [i, LANG_LABEL[l]]));
+document.getElementById("companyList").innerHTML = dims.company.map(c => `<option value="${esc(c)}">`).join("");
+
+const SELECTS = { fCountry: "country", fWm: "wm", fContract: "contract", fSeniority: "seniority", fLang: "lang" };
+for (const [id, key] of Object.entries(SELECTS)) {
+  document.getElementById(id).addEventListener("change", e => { F[key] = e.target.value === "" ? null : +e.target.value; page = 0; render(); });
+}
+const companyIndex = new Map(dims.company.map((c, i) => [c.toLowerCase(), i]));
+document.getElementById("fCompany").addEventListener("change", e => {
+  const v = e.target.value.trim().toLowerCase();
+  F.company = v ? (companyIndex.has(v) ? companyIndex.get(v) : -2) : null; page = 0; render();
+});
+let qTimer;
+document.getElementById("fQ").addEventListener("input", e => {
+  clearTimeout(qTimer); qTimer = setTimeout(() => { F.q = e.target.value.trim().toLowerCase(); page = 0; render(); }, 200);
+});
+document.getElementById("clearBtn").addEventListener("click", () => {
+  for (const k in F) F[k] = k === "q" ? "" : null;
+  document.getElementById("fQ").value = ""; document.getElementById("fCompany").value = "";
+  page = 0; render();
+});
+
+function syncControls() {
+  for (const [id, key] of Object.entries(SELECTS)) document.getElementById(id).value = F[key] === null ? "" : String(F[key]);
+  const ci = document.getElementById("fCompany");
+  if (F.company === null) ci.value = ""; else if (F.company >= 0) ci.value = dims.company[F.company];
+  const chips = [];
+  if (F.place !== null) chips.push(["place", "Ciudad", dims.place[F.place][0]]);
+  if (F.tag !== null) chips.push(["tag", "Área", dims.tag[F.tag]]);
+  if (F.day !== null) chips.push(["day", "Día", dayLabel(dims.day[F.day])]);
+  document.getElementById("chips").innerHTML = chips.map(([k, l, v]) =>
+    `<span class="chip">${l}: <b>${esc(v)}</b><button type="button" data-k="${k}" aria-label="Quitar filtro ${l}">×</button></span>`).join("");
+  document.querySelectorAll("#chips button").forEach(b => b.addEventListener("click", () => { F[b.dataset.k] = null; render(); }));
+}
+
+// ------------------------------------------------------------------ gráficos de barras (ECharts)
+const charts = {};
+function barChart(id, items, key, total, opts = {}) {
+  // items: [{v: valor_filtro, name, n}]
+  const el = document.getElementById(id);
+  const horizontal = !opts.vertical;
+  if (horizontal) el.style.height = Math.max(80, items.length * 26 + 16) + "px";
+  const chart = charts[id] || (charts[id] = echarts.init(el, null, { renderer: "svg" }));
+  const sel = F[key];
+  const s1 = css("--s1"), ink = css("--ink"), ink2 = css("--ink-2"), grid = css("--grid"), axis = css("--axis");
+  const data = items.map(it => ({
+    value: it.n, name: it.name,
+    itemStyle: { color: s1, opacity: sel === null || sel === it.v ? 1 : 0.35,
+                 borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
+  }));
+  const cat = { type: "category", data: items.map(it => it.name), inverse: horizontal,
+                axisTick: { show: false }, axisLine: { lineStyle: { color: axis } },
+                axisLabel: { color: ink2, width: horizontal ? (opts.labelWidth || 150) : undefined, overflow: "truncate", fontSize: 12 } };
+  const val = { type: "value", show: !horizontal, splitLine: { lineStyle: { color: grid } },
+                axisLabel: { color: ink2, fontSize: 11 } };
+  chart.setOption({
+    animationDurationUpdate: 250,
+    grid: horizontal ? { left: (opts.labelWidth || 150) + 12, right: 70, top: 4, bottom: 4 } : { left: 44, right: 12, top: 24, bottom: 28 },
+    xAxis: horizontal ? val : cat, yAxis: horizontal ? cat : val,
+    tooltip: { trigger: "item", backgroundColor: css("--surface"), borderColor: css("--border"),
+               textStyle: { color: ink, fontSize: 12 },
+               formatter: p => `${esc(p.name)}<br><b>${fmt(p.value)}</b> ofertas · ${pct(p.value, total)}` },
+    series: [{ type: "bar", data, barMaxWidth: horizontal ? 16 : 24, barCategoryGap: "30%",
+               label: { show: true, position: horizontal ? "right" : "top", color: ink2, fontSize: 11,
+                        formatter: p => fmt(p.value) } }],
+  }, true);
+  chart.off("click");
+  chart.on("click", p => toggle(key, items[p.dataIndex].v));
+}
+
+// ------------------------------------------------------------------ barras segmentadas
+function segmented(segId, legId, parts, key, total) {
+  const seg = document.getElementById(segId), leg = document.getElementById(legId);
+  const sel = F[key];
+  const shown = parts.filter(p => p.n > 0);
+  seg.innerHTML = shown.map(p => {
+    const share = total ? p.n / total : 0;
+    const label = share >= 0.07 ? pct(p.n, total) : "";
+    return `<button type="button" class="seg-part${sel !== null && sel !== p.v ? " dim" : ""}" data-v="${p.v}"
+      style="flex:${p.n} 1 0;background:var(${p.color});color:${p.color === "--s4" ? "var(--on-s4)" : "#fff"}"
+      title="${esc(p.name)}: ${fmt(p.n)} ofertas (${pct(p.n, total)})"
+      aria-label="${esc(p.name)}: ${fmt(p.n)} ofertas, ${pct(p.n, total)}">${label}</button>`;
+  }).join("") || `<div class="empty">Sin datos</div>`;
+  leg.innerHTML = parts.map(p =>
+    `<span data-v="${p.v}"><i style="background:var(${p.color})"></i>${esc(p.name)} <b>${fmt(p.n)}</b>${
+      total && p.n / total < 0.07 ? ` (${pct(p.n, total)})` : ""}</span>`).join("");
+  seg.querySelectorAll(".seg-part").forEach(b => b.addEventListener("click", () => toggle(key, +b.dataset.v)));
+  leg.querySelectorAll("span").forEach(b => b.addEventListener("click", () => toggle(key, +b.dataset.v)));
+}
+
+// ------------------------------------------------------------------ mapa (Leaflet)
+const map = L.map("map", { worldCopyJump: true, preferCanvas: true }).setView([50.5, 6], 5);
+let tiles, markers = L.layerGroup().addTo(map);
+// Mapa base gris (Esri Canvas, sin clave de API): claro u oscuro según el tema
+function setTiles() {
+  if (tiles) map.removeLayer(tiles);
+  const v = css("color-scheme") === "dark" ? "Dark" : "Light";
+  const base = `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${v}_Gray_`;
+  tiles = L.layerGroup([
+    L.tileLayer(base + "Base/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 16, attribution: 'Mapa base &copy; Esri, HERE, Garmin, &copy; OpenStreetMap · Coordenadas: GeoNames' }),
+    L.tileLayer(base + "Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }),   // etiquetas, bajo los círculos
+  ]).addTo(map);
+}
+function renderMap() {
+  const rows = rowsFor("place");
+  const byPlace = new Map();
+  let noCoords = 0;
+  for (const j of rows) {
+    const p = j.pl >= 0 ? dims.place[j.pl] : null;
+    if (!p || p[2] === null) { noCoords++; continue; }
+    if (!byPlace.has(j.pl)) byPlace.set(j.pl, { n: 0, cos: new Map() });
+    const e = byPlace.get(j.pl); e.n++; e.cos.set(j.co, (e.cos.get(j.co) || 0) + 1);
+  }
+  markers.clearLayers();
+  const s1 = css("--s1"), surface = css("--surface");
+  const entries = [...byPlace.entries()].sort((a, b) => b[1].n - a[1].n);   // grandes debajo
+  for (const [pl, e] of entries) {
+    const [city, cn, lat, lon] = dims.place[pl];
+    const selected = F.place === pl;
+    const m = L.circleMarker([lat, lon], {
+      radius: Math.min(34, 4 + Math.sqrt(e.n) * 1.5), color: surface, weight: 2,
+      fillColor: s1, fillOpacity: F.place === null || selected ? 0.65 : 0.25,
+    });
+    const top = [...e.cos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .map(([c, n]) => `${esc(dims.company[c])} (${fmt(n)})`).join("<br>");
+    m.bindTooltip(`<b>${esc(city)}</b>${cn >= 0 ? ", " + esc(dims.country[cn]) : ""}<br>${fmt(e.n)} ofertas<br><span style="color:${css("--ink-2")}">${top}</span>`, { direction: "top" });
+    m.on("click", () => toggle("place", pl));
+    markers.addLayer(m);
+  }
+  document.getElementById("mapHint").textContent =
+    `Un círculo por ciudad; el tamaño indica el número de ofertas. Haz clic en una ciudad para filtrar.` +
+    (noCoords ? ` ${fmt(noCoords)} ofertas sin ciudad (p. ej. solo remoto o solo país) no aparecen en el mapa.` : "");
+}
+
+// ------------------------------------------------------------------ tabla
+let page = 0; const PAGE = 25;
+function renderTable(rows) {
+  const sorted = rows.slice().sort((a, b) => b.dy - a.dy || a.t.localeCompare(b.t));
+  const pages = Math.max(1, Math.ceil(sorted.length / PAGE));
+  page = Math.min(page, pages - 1);
+  const list = (arr, dim) => arr.length ? arr.map(i => esc(dims[dim][i])).join(", ") : `<span style="color:var(--ink-2)">–</span>`;
+  document.getElementById("tbody").innerHTML = sorted.slice(page * PAGE, (page + 1) * PAGE).map(j => {
+    const p = j.pl >= 0 ? dims.place[j.pl][0] : "–";
+    const url = j.u.startsWith("http") ? j.u : D.meta.urlPrefix + j.u;
+    return `<tr><td class="num">${dayLabel(dims.day[j.dy])}</td>
+      <td><a href="${esc(url)}" target="_blank" rel="noopener">${esc(j.t)}</a></td>
+      <td>${esc(dims.company[j.co])}</td><td>${esc(p)}</td><td>${j.cn >= 0 ? esc(dims.country[j.cn]) : "–"}</td>
+      <td>${dims.workMode[j.wm]}</td><td>${list(j.ct, "contract")}</td><td>${list(j.sc, "schedule")}</td><td>${list(j.se, "seniority")}</td></tr>`;
+  }).join("") || `<tr><td colspan="9" class="empty">Ninguna oferta cumple los filtros.</td></tr>`;
+  document.getElementById("pageInfo").textContent = sorted.length ? `Página ${page + 1} de ${pages} · ${fmt(sorted.length)} ofertas` : "";
+  document.getElementById("tableHint").textContent = "Ofertas que cumplen los filtros, de la más reciente a la más antigua. El título abre la oferta en Arbeitnow.";
+  document.getElementById("prevBtn").disabled = page === 0;
+  document.getElementById("nextBtn").disabled = page >= pages - 1;
+}
+document.getElementById("prevBtn").addEventListener("click", () => { page--; renderTable(rowsFor()); });
+document.getElementById("nextBtn").addEventListener("click", () => { page++; renderTable(rowsFor()); });
+
+// ------------------------------------------------------------------ render principal
+function topItems(map, names, limit, keepOrder) {
+  let arr = [...map.entries()].map(([v, n]) => ({ v, n, name: v === NS ? "Not specified" : names[v] }));
+  if (keepOrder) arr.sort((a, b) => (a.v === NS) - (b.v === NS) || a.v - b.v);
+  else arr.sort((a, b) => b.n - a.n);
+  return limit ? arr.slice(0, limit) : arr;
+}
+
+function render() {
+  syncControls();
+  const rows = rowsFor();
+  const total = rows.length;
+
+  // KPIs
+  const wm = countSingle(rows, j => j.wm);
+  const cn = countSingle(rows.filter(j => j.cn >= 0), j => j.cn);
+  const pl = countSingle(rows.filter(j => j.pl >= 0), j => j.pl);
+  const co = countSingle(rows, j => j.co);
+  const en = rows.filter(j => dims.lang[j.lg] === "en").length;
+  const topOf = m => [...m.entries()].sort((a, b) => b[1] - a[1])[0];
+  const set = (id, v) => document.getElementById(id).textContent = v;
+  set("kTotal", fmt(total));
+  set("kTotalNote", `de ${fmt(JOBS.length)} ofertas en total`);
+  set("kRemote", pct(wm.get(0) || 0, total)); set("kRemoteN", `${fmt(wm.get(0) || 0)} ofertas`);
+  set("kHybrid", pct(wm.get(1) || 0, total)); set("kHybridN", `${fmt(wm.get(1) || 0)} ofertas`);
+  set("kCountries", fmt(cn.size));
+  const tc = topOf(cn); set("kTopCountry", tc ? `Más ofertas: ${dims.country[tc[0]]}` : "");
+  set("kCities", fmt(pl.size));
+  const tp = topOf(pl); set("kTopCity", tp ? `Más ofertas: ${dims.place[tp[0]][0]}` : "");
+  set("kCompanies", fmt(co.size));
+  const top10 = [...co.values()].sort((a, b) => b - a).slice(0, 10).reduce((a, b) => a + b, 0);
+  set("kTop10", total ? `Las 10 primeras: ${pct(top10, total)} de las ofertas` : "");
+  set("kEnglish", pct(en, total)); set("kEnglishN", `${fmt(en)} ofertas`);
+
+  // Barras segmentadas
+  const rWm = rowsFor("wm"), cWm = countSingle(rWm, j => j.wm);
+  segmented("segWm", "legWm", dims.workMode.map((w, i) => ({ v: i, name: w, n: cWm.get(i) || 0, color: `--s${i + 1}` })), "wm", rWm.length);
+  const rLg = rowsFor("lang"), cLg = countSingle(rLg, j => j.lg);
+  segmented("segLang", "legLang", dims.lang.map((l, i) => ({ v: i, name: LANG_LABEL[l], n: cLg.get(i) || 0, color: `--s${i + 1}` })), "lang", rLg.length);
+
+  // Barras
+  const rCn = rowsFor("country");
+  barChart("cCountry", topItems(countSingle(rCn, j => j.cn), dims.country), "country", rCn.length, { labelWidth: 110 });
+  const rCt = rowsFor("contract");
+  barChart("cContract", topItems(countMulti(rCt, j => j.ct), dims.contract), "contract", rCt.length, { labelWidth: 140 });
+  const rSe = rowsFor("seniority");
+  barChart("cSeniority", topItems(countMulti(rSe, j => j.se), dims.seniority, 0, true), "seniority", rSe.length, { labelWidth: 160 });
+  const rCo = rowsFor("company");
+  barChart("cCompany", topItems(countSingle(rCo, j => j.co), dims.company, 15), "company", rCo.length, { labelWidth: 200 });
+  const rTg = rowsFor("tag");
+  barChart("cTag", topItems(countMulti(rTg, j => j.tg), dims.tag, 21).filter(i => i.v !== NS).slice(0, 20), "tag", rTg.length, { labelWidth: 200 });
+  const rDy = rowsFor("day"), cDy = countSingle(rDy, j => j.dy);
+  barChart("cDay", dims.day.map((d, i) => ({ v: i, name: dayLabel(d), n: cDy.get(i) || 0 })), "day", rDy.length, { vertical: true });
+
+  renderMap();
+  renderTable(rows);
+}
+
+// ------------------------------------------------------------------ tema
+const themeBtn = document.getElementById("themeBtn");
+function applyTheme(t) {
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  themeBtn.textContent = css("color-scheme") === "dark" ? "Modo claro" : "Modo oscuro";
+  setTiles(); render();
+}
+themeBtn.addEventListener("click", () => applyTheme(css("color-scheme") === "dark" ? "light" : "dark"));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (!document.documentElement.dataset.theme) applyTheme(null); });
+window.addEventListener("resize", () => Object.values(charts).forEach(c => c.resize()));
+
+const d0 = dims.day[0], d1 = dims.day[dims.day.length - 1];
+document.getElementById("subtitle").textContent =
+  `Ofertas publicadas del ${dayLabel(d0)}/${d0.slice(0, 4)} al ${dayLabel(d1)}/${d1.slice(0, 4)} · Fuente: API pública de Arbeitnow` +
+  (D.meta.extracted ? ` (extraídas el ${D.meta.extracted.split("-").reverse().join("/")})` : "") + ` · Generado el ${D.meta.generated}`;
+applyTheme(null);
+</script>
+</body>
+</html>

@@ -1,0 +1,757 @@
+
+❯ Quiero que actues como un desarrollador de software experto en análisis de
+  datos.
+
+  Quiero que me ayudes a hacer un script en python que sirva para extraer la
+  información de la web arbeitnow. Esta web tiene una API que permite extraer
+  información sobre trabajos en Alemania. Quiero que extraigas la mayor
+  cantidad de información posible y que guardes el resultado en formato json.
+
+  Puedes consultar la documentación de la API en la siguiente dirección
+  @browser:https://documenter.getpostman.com/view/18545278/UVJbJdKh
+
+⏺ Voy a revisar el directorio de trabajo y consultar la API directamente para
+  ver la estructura real de los datos.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ La API devuelve páginas de 300 ofertas y hay que pedirlas con ?page=N hasta
+  que links.next sea null. Escribo el script usando solo la librería estándar.
+  · summary
+
+⏺ Write(arbeitnow_scraper.py)
+  ⎿  Wrote 250 lines to arbeitnow_scraper.py
+      1 #!/usr/bin/env python3
+      2 """
+      3 Extractor de ofertas de empleo de la API pública de Arbeitnow.
+      4
+      5 Documentación: https://documenter.getpostman.com/view/18545278/UV
+        JbJdKh
+      6 Endpoint:      https://www.arbeitnow.com/api/job-board-api?page=N
+      7
+      8 La API devuelve páginas de hasta 300 ofertas con la estructura:
+      9     {"data": [...], "links": {"next": ...}, "meta": {...}}
+     … +241 lines (ctrl+o to expand)
+
+⏺ Lo pruebo con una extracción completa, con la salida en el scratchpad:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ He creado el script arbeitnow_scraper.py y lo he probado con una descarga
+  completa: bajó todas las ofertas disponibles sin errores.
+
+  Resultado de la prueba
+  - Recorrió 29 páginas en unos 55 segundos.
+  - Obtuvo 5.980 ofertas, de las que 5.967 son únicas. Hay duplicados porque la
+    API se actualiza cada hora y las ofertas se desplazan de una página a otra
+    durante la descarga.
+  - Hay 2.188 empresas, 1.068 ubicaciones y 418 ofertas en remoto. Todas son de
+    la última semana (del 25/11 al 02/12).
+  - Ojo: no todo es Alemania. Las ubicaciones con más ofertas son Londres (700),
+    Berlín (598), Múnich (257), París (244) y Ámsterdam (228).
+  - La API frenó una petición por exceso de velocidad (error 429). El script
+    esperó y la repitió sin problema.
+
+  Qué extrae y cómo lo guarda
+  - Va página a página hasta que la API indica que no hay más. Las primeras
+    páginas traen 300 ofertas y las siguientes, 50.
+  - Si una petición falla por límite de velocidad o error del servidor, la
+    reintenta esperando cada vez más. Además, espera 1 segundo entre páginas,
+    porque las condiciones de la API piden no abusar de ella.
+  - Cada oferta conserva todos los campos originales: slug, company_name, title,
+    description (en HTML), remote, url, tags, job_types, location y created_at.
+  - A cada oferta le añade un bloque derived con campos útiles para el análisis:
+    - la fecha en formato ISO y el día de la semana
+    - la descripción en texto plano, con su longitud y número de palabras
+    - el idioma, alemán o inglés, que es solo una estimación por palabras
+      frecuentes (277 ofertas quedaron sin idioma)
+    - los emails y salarios que aparecen en la descripción (539 ofertas
+      mencionan salario)
+  - El JSON tiene tres partes: extraction (datos de la descarga y condiciones de
+    uso de la API), summary (estadísticas generales: ubicaciones, empresas y
+    etiquetas más frecuentes, tipos de contrato, ofertas por día) y jobs (las
+    ofertas).
+
+  Uso
+  python3 arbeitnow_scraper.py                        # todo →
+  arbeitnow_jobs_<fecha>.json
+  python3 arbeitnow_scraper.py -o ofertas.json        # nombre de salida propio
+  python3 arbeitnow_scraper.py --max-pages 2          # prueba rápida
+  python3 arbeitnow_scraper.py --visa-sponsorship     # solo ofertas con
+  patrocinio de visado
+  python3 arbeitnow_scraper.py --no-enrich            # datos tal cual los da la
+  API
+
+  Solo usa la librería estándar de Python, así que no hay que instalar nada. El
+  JSON de la prueba pesa bastante y lo dejé fuera de tu proyecto, en
+  /private/tmp/claude-501/-Users-usuario-programacion-bi-unia-2026-IA-test-arbei
+  t/19de5de7-a83b-4359-96a9-6577178a8911/scratchpad/test.json.
+
+❯ Quiero que limpies los datos de @ofertas.json .  Quiero que:
+
+  1) Elimines caracteres extaños
+  2) Estandarices los nombres de las ciudades de tal manera que una ciudad se
+  llame de la misma manera en todo el documento
+  3) Estandarices los tags
+  4) Estandarices los job_types
+  5) Elimines tags html que puedas encontrar
+  ⎿  Referenced ofertas.json (not read: too large, 72.6MB)
+
+⏺ Primero analizo el fichero para ver qué problemas concretos tienen los datos.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Hay problemas de HTML escapado dos veces, entidades en los títulos, caracteres
+  invisibles y ubicaciones con formatos muy variados. Ahora reviso la lista
+  completa de ubicaciones y busco texto mal codificado. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+❯ Si encuentras algún otro problema que no te haya dicho dímelo antes de hacer
+  nada y te doy instrucciones de como proceder
+
+⏺ Antes de contarte lo que he encontrado, compruebo unos pocos aspectos más:
+  duplicados, campos vacíos, empresas y coherencia del campo remote.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Todavía no he modificado nada. Al analizar ofertas.json (5.968 ofertas) he
+  encontrado más problemas de los cinco que me pediste. Te los dejo con lo que
+  propongo para cada uno; dime cómo quieres proceder.
+
+  Problemas que no me pediste corregir
+
+  1. Las ofertas no son solo de Alemania. Hay muchas de Londres (unas 850
+     sumando todas sus variantes), París, Ámsterdam y Zúrich, y alguna de
+     Sídney, Bombay o Nueva York.
+     Propuesta: añadir un campo country y no borrar ninguna oferta, para que
+     puedas filtrar tú después.
+  2. La ubicación mezcla varias cosas en un solo texto:
+     - Modalidad de trabajo: Remote job, Homeoffice, Poste à distance, Werken op
+       afstand, Hybrid London…
+     - Varias ciudades a la vez: Berlin; Munich, Bristol; Cambridge; London
+     - Solo el país: Germany, United Kingdom
+     - Cosas que no son ubicaciones: Neno HQ, Headquarters, Some Unzer
+       Locations, Undisclosed test site 35km from Munich
+     - 159 ofertas con la ubicación vacía
+
+     Propuesta: separarla en varios campos: city (la principal), cities (todas),
+     country y work_mode (remoto o híbrido). Las que no son ubicaciones
+     quedarían vacías.
+  3. El campo remote no coincide con la ubicación. En 87 ofertas la ubicación
+     dice que es remota, pero remote vale false.
+     Propuesta: no cambiar remote y añadir un campo remote_inferred que tenga en
+     cuenta las dos fuentes.
+  4. El país solo se conoce a veces. Muchas ofertas solo dicen el pueblo
+     (Opfikon, Wathlingen…) sin país.
+     Propuesta: deducir el país cuando la misma ciudad aparece con país en otra
+     oferta, o cuando es una ciudad conocida, y dejarlo vacío en el resto. No
+     usaría un servicio externo de geolocalización.
+  5. job_types mezcla tres conceptos distintos en cuatro idiomas: tipo de
+     contrato (Unbefristeter arbeitsvertrag, CDI), jornada (Full Time) y
+     experiencia (berufserfahren, Mid, teamleitung). También trae valores basura
+     como Chocolate Factory, Pet Drugs Online [1035] o Keynsham [9025]. Hay
+     1.253 ofertas sin ningún valor.
+     Propuesta: separarlo en tres campos con valores fijos en inglés:
+     contract_type, schedule y seniority. Los valores basura se descartarían.
+  6. Muchos tags no son temáticos. Hay códigos internos de empresas (1140 - HR
+     (GQP), 43600 Enterprise Sales - EMEA), nombres de empresa o de ciudad
+     (Burson, London), niveles de estudios (master's degree, vocational) y tags
+     en francés u holandés (Vente, Stage, Juridisch). Al estandarizar, puedo:
+     - (a) unificar solo mayúsculas, puntuación y sinónimos claros (Go To Market
+       = Go-to-Market, Backend = Back-End), o
+     - (b) además traducir al inglés y eliminar los tags que sean códigos o
+       nombres propios.
+
+     Recomiendo la (a) más traducir los sinónimos claros, sin eliminar ninguno.
+  7. Hay 1.123 descripciones con el HTML codificado dos veces (&lt;p&gt;). Una
+     también tiene texto mal codificado (worldâ€™s). Lo corregiría como parte de
+     quitar el HTML.
+  8. Empresas escritas de varias formas: SumUp/sumup, OpenAI/Openai,
+     ElevenLabs/Elevenlabs, Deliveroo /Deliveroo (con un espacio al final),
+     SimScale GmbH/Simscale… Hay unos 14 casos.
+     Propuesta: unificarlas también.
+  9. Títulos: 69 tienen espacios de más, 5 están en mayúsculas y unos 2.040
+     llevan la coletilla de género (m/w/d).
+     Propuesta: corregir los espacios y conservar (m/w/d) en el título original,
+     pero añadir un title_clean sin la coletilla para poder agrupar.
+  10. Posibles duplicados: 82 ofertas tienen el mismo título, empresa y
+      ubicación que otra, aunque distinto slug.
+      Propuesta: marcarlas con is_duplicate en vez de borrarlas.
+
+  Decisiones sobre los cinco puntos que me pediste
+
+  - Nombre de las ciudades: ¿en inglés (Munich, Cologne, Zurich, Nuremberg, The
+    Hague) o en el idioma local (München, Köln, Zürich, Nürnberg, Den Haag)? En
+    los datos predomina el inglés, así que lo recomiendo.
+  - Caracteres extraños: voy a quitar los invisibles (espacios de ancho cero,
+    guiones suaves, caracteres de uso privado como ``) y los emojis, y a pasar
+    comillas, guiones y viñetas tipográficas a sus versiones simples. Mantendré
+    las tildes y diéresis, y los símbolos € y £. ¿Te parece bien quitar los
+    emojis?
+
+  Cómo lo guardaría
+
+  El resultado iría a ofertas_limpias.json, sin tocar ofertas.json. Conservaría
+  los valores originales en campos *_raw (location_raw, tags_raw, job_types_raw)
+  para que se pueda comprobar cada cambio. El script sería limpiar_ofertas.py y
+  generaría también un pequeño informe con cuántos valores distintos había
+  antes y después de limpiar.
+
+  Dime qué propuestas aceptas o cambias y me pongo con ello.
+
+❯ Trabaja y traduce todo lo que puedas al inglés y quita los emojis. Me parece
+  bien ofertas_limpias.json. En cuanto a lo que me dices:
+
+  1. Ok
+  2. Ok
+  3. No crees remote_inferred. Utiliza remote y machaca el valor incorrecto
+  4. Deduce el país
+  5. Ok
+  6. Haz la (a). Si la oferta tiene nivel de estudios, separalo a un campo
+  nuevo. Traduce al inglés
+  7. Ok
+  8. Ok
+  9. Ok
+  10. Elimina los duplicados
+
+⏺ Me pongo con ello. Para deducir el país de los pueblos pequeños (hay cientos
+  sin país, como Wathlingen u Opfikon) usaré la base de datos pública de
+  ciudades de GeoNames. Es un fichero que se descarga una vez y luego funciona
+  sin conexión. Antes compruebo que se puede descargar y cómo nombra las
+  ciudades.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Los nombres de GeoNames mezclan inglés y lenguas locales, así que solo los
+  usaré para reconocer ciudades y su país, y fijaré los nombres en inglés con mi
+  propio diccionario. Ahora saco los tags que parecen estar en otro idioma para
+  armar ese diccionario. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Ya tengo todo lo necesario. Escribo el script de limpieza.
+
+⏺ Write(limpiar_ofertas.py)
+  ⎿  Wrote 888 lines to limpiar_ofertas.py
+       1 #!/usr/bin/env python3
+       2 """
+       3 Limpieza de las ofertas descargadas con arbeitnow_scraper.py.
+       4
+       5 Entrada : ofertas.json            (no se modifica)
+       6 Salida  : ofertas_limpias.json    (datos limpios)
+       7           informe_limpieza.json   (estadísticas antes/después y
+         valores no resueltos)
+       8
+       9 Qué hace:
+     … +879 lines (ctrl+o to expand)
+
+⏺ Quito un cálculo provisional que dejé a medias y lo ejecuto.
+
+⏺ Update(limpiar_ofertas.py)
+  ⎿  Removed 2 lines
+      841          "unique_job_types": len({t for j in unique for t in j[
+           "job_types"]}),
+      842          "unique_companies": len({j["company_name"] for j in un
+           ique}),
+      843          "remote_true": sum(1 for j in unique if j["remote"]),
+      844 -        "remote_changed": sum(1 for j in cleaned if j["remote"
+          -] != bool(next(                                               
+      845 -            (o.get("remote") for o in [None]), False)) and Fal
+          -se),  # se calcula abajo                                      
+      844          "jobs_with_education_level": sum(1 for j in unique if
+           j["education_level"]),
+      845          "descriptions_with_html": sum(1 for j in unique if re.
+           search(r"<[a-z][a-z0-9]*[\s>/]", j["description"], re.I)),
+      846      }
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Funciona, pero hay cosas que revisar: quedan 270 descripciones con algo que
+  parece HTML y 339 ofertas sin país. Lo miro.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Encontré varios fallos: quedan enlaces <a> en algunas descripciones, Neno HQ
+  sale como Malawi y Halle (Saale) no tiene país por los paréntesis. Ahora
+  miraré el texto original de los enlaces. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Ya identifiqué las ubicaciones mal asignadas (Biel/Bienne, Hanover, Birr y
+  Neno HQ); ahora investigo por qué no se eliminan algunos enlaces <a>.
+  · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ La web oculta emails y enlaces con guiones, lo que rompe las etiquetas <a; los
+  cambio por [redacted] y aplico las correcciones. · summary
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Ya no queda HTML en ninguna descripción. Ahora verifico la calidad del
+  resultado: ubicaciones dudosas, caracteres extraños restantes, títulos, tags y
+  cambios en remote.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Quedan dos emojis sin eliminar (✅ y ⤵) y varias variantes de la coletilla de
+  género por corregir; lo arreglo y después reviso los tags y job_types finales.
+  · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Los job_types bajaron de 160 a 27 valores y los títulos ya no llevan la
+  coletilla de género. Ahora unificaré el and/& de los tags y comprobaré que no
+  quedan sin traducir. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ He creado el script limpiar_ofertas.py y lo he ejecutado sobre ofertas.json.
+  El resultado está en ofertas_limpias.json y el fichero original no se ha
+  tocado.
+
+  ┌───────────────────────┬───────────────────┬────────────────────────────┐
+  │                       │       Antes       │          Después           │
+  ├───────────────────────┼───────────────────┼────────────────────────────┤
+  │ Ofertas               │ 5.968             │ 5.816 (152 duplicados      │
+  │                       │                   │ eliminados)                │
+  ├───────────────────────┼───────────────────┼────────────────────────────┤
+  │ Ubicaciones distintas │ 1.068             │ 700 ciudades y 13 países   │
+  ├───────────────────────┼───────────────────┼────────────────────────────┤
+  │ Tags distintos        │ 1.071             │ 990                        │
+  ├───────────────────────┼───────────────────┼────────────────────────────┤
+  │ job_types distintos   │ 160               │ 27                         │
+  ├───────────────────────┼───────────────────┼────────────────────────────┤
+  │ Empresas distintas    │ 2.175 (2.189 en   │ 2.175                      │
+  │                       │ bruto)            │                            │
+  ├───────────────────────┼───────────────────┼────────────────────────────┤
+  │ Descripciones con     │ 5.968             │ 0                          │
+  │ HTML                  │                   │                            │
+  ├───────────────────────┼───────────────────┼────────────────────────────┤
+  │ Ofertas con remote =  │ 418               │ 481                        │
+  │ true                  │                   │                            │
+  └───────────────────────┴───────────────────┴────────────────────────────┘
+
+  Lo que me pediste
+  1. Caracteres extraños: he eliminado los caracteres invisibles, los de uso
+     privado y los emojis, y he reparado el texto mal codificado (worldâ€™s →
+     world's). Las comillas, guiones y viñetas tipográficas pasan a su versión
+     simple. Se mantienen las tildes y diéresis, y los símbolos € y £.
+  2. Ciudades: usan un único nombre en inglés: München/Munich, Bavaria → Munich,
+     Zürich/Zurich → Zurich, Den Haag → The Hague. Los barrios se agrupan en su
+     ciudad (Southwark → London, Charlottenburg → Berlin).
+  3. Tags: están unificados en mayúsculas, puntuación y sinónimos (Go To
+     Market/GTM → Go-to-Market), con & como conector siempre, y traducidos al
+     inglés (Vente → Sales, Juridisch → Legal). El nivel de estudios ahora va en
+     el campo education_level; solo aparece en 33 ofertas.
+  4. job_types: se separan en contract_type, schedule y seniority, con valores
+     fijos en inglés. Por ejemplo, Unbefristeter arbeitsvertrag → Permanent y
+     berufserfahren → Experienced.
+  5. HTML: las descripciones son ahora texto plano. La web oculta los emails y
+     enlaces con guiones (----------) y eso dejaba etiquetas rotas; las he
+     sustituido por [redacted].
+
+  Lo que acordamos en tu respuesta
+  - Remote: he corregido el valor original en 83 ofertas y he añadido work_mode
+    (Remote, Hybrid u On-site).
+  - País: se deduce de la propia ubicación, de otras ofertas con la misma ciudad
+    y de GeoNames. En unos 20 pueblos que no están en GeoNames lo he puesto a
+    mano.
+  - Empresas, títulos y duplicados:
+    - Las variantes de una misma empresa se unifican (Openai → OpenAI).
+    - Cada oferta tiene title_clean, el título sin la coletilla de género.
+    - Ante dos ofertas duplicadas, se conserva la más reciente.
+  - Valores originales: se guardan en los campos *_raw.
+
+  Lo que conviene que sepas
+  - Ofertas sin país (unas 175): sus ubicaciones son genéricas (Remote,
+    Homeoffice, EMEA) o no son lugares (Neno HQ, Headquarters). No se puede
+    deducir más.
+  - Ofertas sin ciudad (unas 650): 136 tienen la ubicación vacía y el resto solo
+    indica el país o el trabajo en remoto.
+  - Ciudades ambiguas: cuando un nombre existe en varios países (Cham, Emmen…) y
+    la oferta no lo aclara, se elige el país donde la ciudad tiene más
+    población. En esos casos el país podría ser incorrecto.
+  - Lo que no he traducido: las descripciones y los títulos siguen en su idioma
+    original, porque traducir unas 2.200 descripciones en alemán requeriría un
+    servicio de traducción. Los tags que son nombres de empresa tampoco se
+    traducen.
+  - Valores descartados: 4 job_types que no lo eran (Chocolate Factory, Pet
+    Drugs Online [1035]…).
+
+  Ficheros nuevos
+  - informe_limpieza.json: tabla de cada ubicación original con su resultado,
+    empresas unificadas, ubicaciones sin país y lista completa de tags, ciudades
+    y países. Sirve para revisar las decisiones.
+  - cache/: la base de datos de GeoNames (unos 14 MB). Se descarga solo la
+    primera vez que se ejecuta el script.
+
+  Para volver a ejecutarlo: python3 limpiar_ofertas.py. Tarda unos 15 segundos.
+
+❯ <ide_selection>The user selected the lines 1 to 11 from Untitled-1:
+  Ahora quiero que actúes como una persona experta en business intelligence y
+  en visualización de datos.
+
+  Quiero que hagas un dashboard para visualizar la información relevante de
+  @ofertas_limpias.json
+
+  El dashboard deberá ser interactivo por lo que quiero que la salida pueda
+  verse en el navegador web.
+
+  Antes de hacer nada quiero que analices que KPIs, indicadores y gráficos
+  pueden ser interesantes para mostrar.
+
+  A mi se me ocurre como KPIs el total de trabajos, cuales de esos trabajos son
+  en remoto/hibridos/presenciales, en qué países están los trabajos, el
+  salario medio (si lo hubiera), el tipo de trabajo, las empresas, etc.
+
+  Quiero también un mapa en el que aparezcan marcados los lugares donde se
+  sitúan los trabajos.
+
+  This may or may not be related to the current task.</ide_selection>
+
+❯ Ahora quiero que actúes como una persona experta en business intelligence y
+  en visualización de datos.
+
+  Quiero que hagas un dashboard para visualizar la información relevante de
+  @ofertas_limpias.json
+
+  El dashboard deberá ser interactivo por lo que quiero que la salida pueda
+  verse en el navegador web.
+  A mi se me ocurre como KPIs el total de trabajos, cuales de esos trabajos son
+  en remoto/hibridos/presenciales, en qué países están los trabajos, el
+  salario medio (si lo hubiera), el tipo de trabajo, las empresas, etc.
+
+  Quiero también un mapa en el que aparezcan marcados los lugares donde se
+  sitúan los trabajos.
+  Antes de hacer nada quiero que me ayudes a definir y que consensuemos el
+  contenido y las specs del dashboard.
+  ⎿  Referenced ofertas_limpias.json (not read: too large, 35MB)
+
+⏺ Antes de proponer nada, compruebo qué datos permiten de verdad cada indicador.
+  Lo que más me preocupa es el salario, porque solo aparece como texto dentro
+  de las descripciones.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Una oferta no tiene el campo description. Lo investigo, porque mi script
+  siempre lo escribe:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Detecté que ofertas_limpias.json se modificó a las 22:56, tras mi última
+  ejecución, y una oferta tiene descriptiAon en vez de description. Ahora estimo
+  cuántas ofertas tienen un salario extraíble antes de proponer el apartado de
+  salario. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ He revisado qué permite de verdad cada indicador. Tu lista sirve como base,
+  pero los datos tienen tres limitaciones que cambian cómo hay que mostrar
+  algunos KPIs, así que conviene acordarlas antes de diseñar.
+
+  Lo que dicen los datos (5.816 ofertas, del 25/11 al 02/12/2026)
+
+  Indicador: País
+  Cobertura: 95 %
+  Implicación: Alemania 2.399, Reino Unido 1.255, Países Bajos 711, Francia
+    608, Suiza 522. Hay casi el doble de ofertas fuera de Alemania que dentro.
+  ────────────────────────────────────────
+  Indicador: Ciudad
+  Cobertura: 89 %
+  Implicación: Sirve para el mapa. Puedo sacar las coordenadas de GeoNames,
+    que ya está descargado, sin servicios externos.
+  ────────────────────────────────────────
+  Indicador: Remoto / híbrido / presencial
+  Cobertura: Solo el 9 % lo indica
+  Implicación: 481 remotas, 31 híbridas, 1 presencial y 5.303 sin dato. Ver
+    decisión 1.
+  ────────────────────────────────────────
+  Indicador: Salario
+  Cobertura: Unas 660 ofertas (11 %)
+  Implicación: No hay campo de salario: va como texto en la descripción, en €
+    (≈990 ofertas mencionan importes), £ (≈310) y CHF (≈14). Además hay
+    importes que no son salario (presupuestos de formación, facturación),
+    mensuales y anuales mezclados, y rangos. Ver decisión 2.
+  ────────────────────────────────────────
+  Indicador: Tipo de contrato
+  Cobertura: 51 %
+  Implicación: Indefinido 2.052, temporal 284, prácticas 273, freelance 95…
+  ────────────────────────────────────────
+  Indicador: Jornada
+  Cobertura: 38 %
+  Implicación: Casi todo es jornada completa. Aporta poco por separado.
+  ────────────────────────────────────────
+  Indicador: Experiencia
+  Cobertura: 44 %
+  Implicación: Experienced 1.387, Entry 277, Mid 187…
+  ────────────────────────────────────────
+  Indicador: Idioma de la descripción
+  Cobertura: 100 %
+  Implicación: Inglés 56 %, alemán 35 %, francés 5 %, neerlandés 4 %. Es un
+    indicador útil para quien busca trabajo sin saber alemán.
+  ────────────────────────────────────────
+  Indicador: Tags (área funcional)
+  Cobertura: 98 %
+  Implicación: 990 tags distintos: solo tiene sentido mostrar los más
+    frecuentes.
+  ────────────────────────────────────────
+  Indicador: Fechas
+  Cobertura: 8 días
+  Implicación: No da para ver tendencias, solo actividad diaria.
+
+  Propuesta de dashboard
+
+  Formato: un único fichero HTML que se abre con doble clic en el navegador, sin
+  servidor. Llevaría los datos dentro (sin las descripciones, para que pese
+  poco) y lo generaría un script Python, generar_dashboard.py, que puedes volver
+  a lanzar cuando tengas datos nuevos. Usaría ECharts para los gráficos y
+  Leaflet con OpenStreetMap para el mapa. Para ver el fondo del mapa hace falta
+  conexión a internet.
+
+  Interactividad:
+  - Filtros globales arriba: país, ciudad, modalidad, tipo de contrato,
+    experiencia, idioma, empresa y búsqueda por texto en el título.
+  - Filtrado cruzado: al hacer clic en una barra, un sector del gráfico circular
+    o una ciudad del mapa, se filtra todo el dashboard. Un botón «Limpiar
+    filtros» quita todos.
+
+  Estructura:
+  1. Fila de KPIs:
+     - Total de ofertas
+     - Porcentaje en remoto e híbrido
+     - Número de países y de ciudades
+     - Número de empresas
+     - Salario mediano anual, con el número de ofertas en que se basa
+     - Porcentaje de ofertas en inglés
+  2. Mapa: un círculo por ciudad, con tamaño según el número de ofertas, que se
+     agrupan al alejar el zoom. Al hacer clic se ve la ciudad, el número de
+     ofertas y sus empresas principales.
+  3. Distribución: ofertas por país (barras), modalidad (gráfico circular), tipo
+     de contrato y nivel de experiencia (barras, incluido «No especificado»).
+  4. Salarios: distribución por país y por nivel de experiencia, indicando
+     siempre cuántas ofertas hay detrás de cada dato.
+  5. Empresas y áreas:
+     - Las 15 empresas con más ofertas
+     - Qué parte del total concentran las 10 primeras
+     - Los 20 tags más frecuentes
+     - Idioma de las descripciones
+  6. Actividad: ofertas publicadas por día.
+  7. Tabla de detalle: las ofertas que cumplen los filtros, con título, empresa,
+     ciudad, modalidad, contrato, salario y enlace a la oferta en Arbeitnow. Se
+     puede ordenar y buscar en ella.
+
+  Decisiones que necesito de ti
+
+  1. Modalidad. El 91 % no indica si es remoto o presencial. Opciones:
+     - (a) Mostrar «No especificado» tal cual.
+     - (b) Buscar también en el título y la descripción palabras como remote,
+       hybrid, Homeoffice o hybride para clasificar más ofertas.
+     - (c) Tratar «no especificado» como presencial.
+
+     Recomiendo la (b), y que lo que siga sin dato se muestre como «No
+     especificado». La (c) inflaría el número de ofertas presenciales sin
+     pruebas.
+  2. Salario. Propongo un extractor con unas condiciones mínimas:
+     - Solo importes cerca de palabras como salary, Gehalt, salaris, brutto o
+       compensation.
+     - Los rangos se cuentan por su punto medio y los sueldos mensuales se pasan
+       a anuales.
+     - Todo se convierte a € con un tipo de cambio fijo, indicando la fecha.
+     - Se descartan los valores absurdos.
+
+     Se guardaría en un campo salary dentro de los datos limpios. ¿Te parece
+     bien, o prefieres no mostrar el salario dado que solo hay un 11 % de
+     cobertura?
+  3. Ámbito geográfico. ¿Muestro todos los países o solo Alemania, como sugiere
+     el nombre de la web? Recomiendo todos, con Alemania seleccionada por
+     defecto en el filtro de país.
+  4. Idioma del dashboard. ¿Textos en español con las categorías en inglés (como
+     quedaron tras la limpieza), o todo en inglés?
+  5. El campo descriptiAon. ¿Restauro el nombre a description volviendo a
+     ejecutar limpiar_ofertas.py (15 segundos), o lo cambiaste a propósito?
+  6. Algo que quitar o añadir. Por ejemplo, tengo dudas sobre la jornada, porque
+     el 95 % de las que la indican son a tiempo completo. Podría ir dentro de
+     la tabla de detalle en lugar de tener su propio gráfico.
+
+❯ <ide_opened_file>The user opened the file
+  /Users/usuario/programacion/bi_unia_2026/IA/test_arbeit/ofertas_limpias.json
+  in the IDE. This may or may not be related to the current
+  task.</ide_opened_file>
+
+❯ 1. (c)
+  2. No hagas esto
+  3. Todos los países
+  4. Español con categorías en inglés
+  5. Arreglado
+  6. No hagas gráfico
+
+⏺ Con lo que has decidido, el diseño final queda así:
+
+  - Modalidad: lo que no indica nada se cuenta como presencial.
+  - Salario: no hay KPI ni gráfico de salario.
+  - Países: se muestran todos.
+  - Idioma: textos en español y categorías en inglés.
+  - Jornada: sin gráfico propio, solo como columna de la tabla.
+
+  Antes de construirlo hago la consulta de rigor sobre cómo publicar páginas.
+
+  Called Claude Artifacts (ctrl+o to expand)
+
+⏺ Acordamos un fichero HTML generado por un script local, así que lo construyo
+  como fichero. Antes cargo la guía de visualización para elegir colores y
+  gráficos.
+
+⏺ Skill(dataviz)
+  ⎿  Loaded skill
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Usaré la paleta de la guía (azul para series únicas y cinco colores para el
+  reparto) y luego compruebo que se distingan bien, también con daltonismo, y
+  que description ya está corregido. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Los colores superan todas las comprobaciones de distinción, incluido el
+  daltonismo, pero cuatro tienen poco contraste en modo claro, así que las
+  barras llevarán etiquetas y leyenda. Ahora escribo el generador en un script
+  Python y una plantilla HTML, tomando las coordenadas de GeoNames desde cache/.
+  · summary
+
+⏺ Write(generar_dashboard.py)
+  ⎿  Wrote 149 lines to generar_dashboard.py
+       1 #!/usr/bin/env python3
+       2 """
+       3 Genera un dashboard interactivo (un único HTML, sin servidor) a
+         partir de
+       4 ofertas_limpias.json.
+       5
+       6 Uso:
+       7     python generar_dashboard.py [-i ofertas_limpias.json] [-o da
+         shboard.html]
+       8
+     … +141 lines (ctrl+o to expand)
+
+⏺ Ahora la plantilla con el dashboard:
+
+⏺ Write(plantilla_dashboard.html)
+  ⎿  Wrote 502 lines to plantilla_dashboard.html
+       1 <!DOCTYPE html>
+       2 <html lang="es">
+       3 <head>
+       4 <meta charset="utf-8">
+       5 <meta name="viewport" content="width=device-width, initial-scale
+         =1">
+       6 <title>Ofertas de empleo · Arbeitnow</title>
+       7 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dis
+         t/leaflet.css">
+       8 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></
+     … +495 lines (~28 KB) (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ El dashboard se genera bien, pero 43 ciudades siguen sin coordenadas: tres
+  fallos de mi limpieza (el apóstrofo de 's-Hertogenbosch', el 'of' que parte
+  '9th arrondissement of Paris' y 'Landkreis Bergstraße' tratado como calle) y
+  dos erratas de la web. Ahora corrijo la limpieza y añado los ficheros
+  completos por país como respaldo. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Solo quedan 5 ciudades sin coordenadas; UK London es un error de limpieza que
+  debería ser London, y Root, Fort-de-France, Ashby y Brantôme-en-Périgord
+  tienen problemas de nombre o de país en GeoNames. Corrijo esas entradas ahora.
+  · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Todas las ciudades tienen ya coordenadas. Ahora abro el dashboard en un
+  navegador sin interfaz para comprobar que no hay errores y ver cómo queda.
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Funciona sin errores de JavaScript (los mensajes que salen son del propio
+  Chrome). Miro la captura:
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ El mapa usa ahora un proveedor que pide clave de API, así que lo cambio por
+  los mapas base de Esri; además, miro de dónde sale la empresa
+  Canonical_Managed_Posts, que tiene más ofertas que ninguna. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Esri responde sin pedir clave, pero Canonical_Managed_Posts es la empresa
+  Canonical (la de Ubuntu) y repite cada oferta en 5 países, así que no toco
+  esos datos sin tu visto bueno. Ahora cambio el mapa base. · summary
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+⏺ La modo claro se ve bien. Ahora muevo los nombres de las ciudades debajo de
+  los círculos y pruebo los filtros cruzados con una copia temporal. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ He creado el dashboard y lo he comprobado en Chrome. Para verlo, abre
+  dashboard.html con doble clic. Funciona sin servidor, pero necesita conexión a
+  internet para cargar las librerías de gráficos y el fondo del mapa.
+
+  Comprobaciones: no da errores. He simulado una serie de filtros encadenados y
+  las cifras cuadran (Germany → 2.398 ofertas; + Remote → 237; Berlin → 666;
+  buscar «data» → 280), y «Limpiar filtros» vuelve al total de 5.816.
+
+  Qué incluye
+  - Filtros arriba, siempre visibles: país, modalidad, contrato, experiencia,
+    idioma, empresa y búsqueda en el título. Al hacer clic en una barra, un
+    segmento, una ciudad del mapa o un día, se filtra todo el dashboard; los
+    filtros activos aparecen como etiquetas que se pueden quitar.
+  - KPIs: ofertas totales, % Remote y % Hybrid, países, ciudades, empresas (con
+    lo que concentran las 10 primeras) y % de ofertas en inglés.
+  - Mapa con un círculo por ciudad, de tamaño según el número de ofertas. Al
+    pasar el ratón se ven las empresas principales de esa ciudad.
+  - Gráficos:
+    - Ofertas por país.
+    - Modalidad e idioma, como barras de reparto.
+    - Contrato y experiencia, mostrando también «Not specified».
+    - Las 15 empresas y las 20 áreas con más ofertas.
+    - Ofertas por día.
+  - Tabla de detalle paginada, con enlace a cada oferta en Arbeitnow. La jornada
+    aparece aquí, como acordamos.
+  - Modo claro y oscuro.
+
+  Las decisiones que tomaste están aplicadas: lo que no indica modalidad cuenta
+  como On-site (y el gráfico lo dice), no hay salario, se muestran todos los
+  países y la interfaz está en español con las categorías en inglés.
+
+  Ficheros
+  - generar_dashboard.py: genera el dashboard en menos de un segundo. Para
+    actualizarlo: python3 limpiar_ofertas.py && python3 generar_dashboard.py.
+  - plantilla_dashboard.html: el diseño del dashboard; el script le añade los
+    datos.
+
+  Cambios en la limpieza de datos. El mapa sacó a la luz fallos de la limpieza
+  anterior, que he corregido en limpiar_ofertas.py antes de regenerar
+  ofertas_limpias.json:
+  - 's-Hertogenbosch perdía el apóstrofo.
+  - 9th arrondissement of Paris se partía en dos.
+  - Landkreis Bergstraße se trataba como una calle.
+  - UK London no se reconocía como London.
+  - Root (un pueblo suizo) aparecía en Alemania.
+  - Dos erratas de la web: Erfstadt (es Erftstadt) y Maugio (es Mauguio).
+
+  Para los pueblos que no estaban en el fichero de ciudades de GeoNames, el
+  script descarga los ficheros completos de Alemania, Suiza, Reino Unido,
+  Francia y Países Bajos en cache/, y he puesto 3 lugares a mano. Ahora tienen
+  coordenadas las 688 ciudades.
+
+  Necesito tu decisión sobre un problema nuevo: la empresa con más ofertas (175)
+  es Canonical_Managed_Posts. Es Canonical, la empresa de Ubuntu, y la web
+  publica cada una de sus ofertas repetida en 5 países (unas 35 por país). Eso
+  la pone primera en el ranking de empresas e infla el total. ¿Quieres que la
+  renombre a Canonical y que deje cada oferta una sola vez, o lo dejo como está?
+
+  Si quieres compartir el dashboard con alguien, también puedo publicarlo como
+  página privada con enlace.
+
+❯ /compact
+  ⎿  Compaction canceled.
